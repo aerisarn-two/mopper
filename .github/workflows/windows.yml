@@ -32,6 +32,8 @@ env:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     permissions:
       contents: write   # to create the release
@@ -44,7 +46,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -like 'refs/tags/v*') {
             $version = $env:GITHUB_REF -replace '^refs/tags/v', ''
 
             # Reject a malformed tag here rather than after a ten minute build,
@@ -212,3 +214,29 @@ jobs:
           files: |
             build/Release/mopper.exe
             artifacts/*.nupkg
+
+  # Forks must supply their own NuGet.org profile and Trusted Publishing policy.
+  nuget:
+    needs: build
+    if: >-
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      (github.repository == 'aerisarn-two/mopper' || vars.NUGET_USER != '')
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: mopper-${{ needs.build.outputs.version }}
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER || 'aerisarn' }}
+      - name: Publish to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: >
+          dotnet nuget push "artifacts/Mopper.Native.${{ needs.build.outputs.version }}.nupkg"
+          --source https://api.nuget.org/v3/index.json
+          --api-key "$NUGET_API_KEY" --skip-duplicate

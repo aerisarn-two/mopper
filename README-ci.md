@@ -90,7 +90,7 @@ marks the release as a prerelease.
 Manual runs pack a `0.0.0-ci.<run>` version and skip both the publish and the
 release, so packaging breakage surfaces before a tag rather than during one.
 
-Publishing uses the built-in `GITHUB_TOKEN`, so there is no secret to configure.
+GitHub Packages publishing uses the built-in `GITHUB_TOKEN`, so there is no secret to configure.
 The job needs `packages: write` to publish and `contents: write` to create the
 release.
 
@@ -119,7 +119,8 @@ The resource is only compiled on a Windows target. msvc-wine ships `rc` next to
 `Mopper.Native` carries `mopper.exe` and an MSBuild targets file. It has no
 managed assembly — this is a native tool, not a library.
 
-Add a `nuget.config` beside your solution:
+For versions on NuGet.org use `dotnet add package Mopper.Native`.
+For GitHub Packages add a `nuget.config` beside your solution:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -170,6 +171,11 @@ process, so a 64-bit .NET application drives it fine.
 code and ships with `NOTICE-Havok.txt` saying so. The SDK itself is not
 redistributed, in source or library form, by this repository or the package.
 
-Publishing to a GitHub Packages feed rather than nuget.org keeps that binary
-within an audience you control. That was a deliberate choice; see the licence
-agreement shipped with the SDK before widening it.
+## NuGet.org
+
+On a `v*` tag push, a separate job publishes the same package as the GitHub
+release using a short-lived credential. The Trusted Publishing policy for
+`aerisarn-two/mopper` uses `windows.yml`, environment `nuget`, and allows
+new packages and versions of `Mopper.Native`. The default NuGet profile is
+`aerisarn`. Set the Actions repository variable `NUGET_USER` to override it
+or to enable a fork with its own policy.
